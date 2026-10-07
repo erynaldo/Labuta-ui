@@ -7,6 +7,7 @@ import { AvailBadge, RatingStars } from "../components/shared/others";
 const auditActionLabel: Record<string, string> = {
   USER_REGISTERED: "Cadastro de usuário",
   USER_LOGIN: "Login realizado",
+  USER_LOGOUT: "Logout realizado",
   USER_PROFILE_UPDATED: "Perfil atualizado",
   PROFESSIONAL_PROFILE_SAVED: "Perfil profissional atualizado",
   SERVICE_REQUEST_CREATED: "Solicitação criada",

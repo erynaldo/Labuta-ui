@@ -30,10 +30,16 @@ export default function App() {
     }).catch(() => setAuthToken(null));
   }, []);
 
-  const logout = () => {
-    setAuthToken(null);
-    setUser(null);
-    navigate("home");
+  const logout = async () => {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } catch (error) {
+      console.error("Não foi possível registrar o logout na auditoria.", error);
+    } finally {
+      setAuthToken(null);
+      setUser(null);
+      navigate("home");
+    }
   };
 
   return (
@@ -41,7 +47,7 @@ export default function App() {
       {page === "home" && <HomePage navigate={navigate} />}
       {page === "cadastro" && <CadastroPage navigate={navigate} />}
       {page === "login" && <LoginPage navigate={navigate} onLogin={(loggedUser) => { setUser(loggedUser); navigate("dashboard"); }} />}
-      {page === "dashboard" && <DashboardUsuario navigate={navigate} user={user} onUserUpdate={setUser} onLogout={() => { setUser(null); navigate("home"); }} />}
+      {page === "dashboard" && <DashboardUsuario navigate={navigate} user={user} onUserUpdate={setUser} onLogout={() => { void logout(); }} />}
       {page === "admin-login" && <AdminLoginPage navigate={navigate} onAdminLogin={(apiUser) => { setUser(mapUser(apiUser)); navigate("admin"); }} />}
       {page === "admin" && <DashboardAdmin navigate={navigate} onLogout={logout} />}
     </div>

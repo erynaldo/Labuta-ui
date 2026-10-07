@@ -419,6 +419,15 @@ const requestStatusLabel: Record<RequestItem["status"], string> = {
   CANCELLED: "Cancelada",
 };
 
+const formatDateOnly = (value: string | null) => {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getFullYear() !== Number(year) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return null;
+  return date.toLocaleDateString("pt-BR");
+};
+
 export function SolicitacoesModal({ onClose, role, onUpdated }: { onClose: () => void; role: UserRole; onUpdated: () => void }) {
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -464,7 +473,7 @@ export function SolicitacoesModal({ onClose, role, onUpdated }: { onClose: () =>
           <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${request.status === "PENDING" ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700"}`}>{requestStatusLabel[request.status]}</span>
         </div>
         <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-gray-700">{request.description}</p>
-        <p className="mt-2 text-xs text-gray-400">{request.desiredDate ? `Data desejada: ${new Date(`${request.desiredDate}T00:00:00`).toLocaleDateString("pt-BR")}` : `Recebida em ${new Date(request.createdAt).toLocaleDateString("pt-BR")}`}</p>
+        <p className="mt-2 text-xs text-gray-400">{formatDateOnly(request.desiredDate) ? `Data desejada: ${formatDateOnly(request.desiredDate)}` : `Recebida em ${new Date(request.createdAt).toLocaleDateString("pt-BR")}`}</p>
         {role === "professional" && request.status === "PENDING" && <div className="mt-4 flex gap-3">
           <button type="button" disabled={updatingId === request.id} onClick={() => void updateRequest(request.id, "ACCEPTED")} className="rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50">Aceitar</button>
           <button type="button" disabled={updatingId === request.id} onClick={() => void updateRequest(request.id, "REJECTED")} className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Recusar</button>
