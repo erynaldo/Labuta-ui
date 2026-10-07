@@ -1,19 +1,28 @@
 import { useState } from "react";
 import { Shield, Hammer } from "lucide-react";
 import type { Page } from "../types/types";
+import { login, setAuthToken, type ApiUser } from "../api";
 
 // Página de Login do Administrador
-export function AdminLoginPage({ navigate }: { navigate: (p: Page) => void }) {
+export function AdminLoginPage({ navigate, onAdminLogin }: { navigate: (p: Page) => void; onAdminLogin: (user: ApiUser) => void }) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (email === "admin@labuta.com" && password === "admin123") {
-            navigate("admin");
-        } else {
-            setError("Credenciais inválidas. Tente novamente.");
+        setLoading(true);
+        setError("");
+        try {
+            const session = await login(email.trim(), password);
+            if (session.user.role !== "ADMIN") throw new Error("Esta conta não possui acesso administrativo.");
+            setAuthToken(session.token);
+            onAdminLogin(session.user);
+        } catch (requestError) {
+            setError(requestError instanceof Error ? requestError.message : "Não foi possível entrar.");
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -39,7 +48,6 @@ export function AdminLoginPage({ navigate }: { navigate: (p: Page) => void }) {
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            // onChange={(e) => setEmail(e.target.value = "admin@labuta.com")}
                             className="w-full border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-600/40 focus:border-blue-500 transition-all placeholder:text-gray-600"
                             placeholder="admin@labuta.com"
                         />
@@ -50,21 +58,17 @@ export function AdminLoginPage({ navigate }: { navigate: (p: Page) => void }) {
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            // onChange={(e) => setPassword(e.target.value = "admin123")}
                             className="w-full border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-600/40 focus:border-blue-500 transition-all placeholder:text-gray-600"
                             placeholder="••••••••"
                         />
                     </div>
-                    <button type="submit" className="w-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-3 rounded-xl transition-colors mt-1 cursor-pointer">
-                        Acessar
+                    <button type="submit" disabled={loading} className="w-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-3 rounded-xl transition-colors mt-1 cursor-pointer disabled:opacity-50">
+                        {loading ? "Acessando..." : "Acessar"}
                     </button>
                 </form>
                 <button onClick={() => navigate("home")} className="mt-5 text-sm text-gray-500 hover:text-gray-400 transition-colors block cursor-pointer">
                     ← Voltar ao site
                 </button>
-                <p className="mt-4 text-xs text-gray-500 text-center">
-                    Para teste: admin@labuta.com / senha: admin123
-                </p>
             </div>
         </div>
     );

@@ -1,49 +1,104 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Briefcase, ChevronDown, ClipboardList, Hammer, LogOut, MapPin, MessageSquare, Search, Settings, Star, User } from "lucide-react";
 import type { AppUser, DashModal, Page, Prof, UserRole } from "../types/types";
+import { apiRequest } from "../api";
 import { btnBlueW, Field, inputClass, ModalHeader, ModalOverlay, ProfessionalsSection } from "../components/shared/others";
-import { AvaliacaoModal, CadastroProfModal, ContratarModal, MensagensModal, SaibaMaisModal } from "./modals/modals";
+import { AvaliacaoModal, CadastroProfModal, ContratarModal, MensagensModal, SaibaMaisModal, SolicitacoesModal } from "./modals/modals";
 
 // Página Dashboard - Página do Usuário Logado
 export function DashboardUsuario({ navigate, user, onLogout, onUserUpdate }: { navigate: (p: Page) => void; user: AppUser | null; onLogout: () => void; onUserUpdate: (updatedUser: AppUser) => void }) {
   const [dashModal, setDashModal] = useState<DashModal>(null);
   const [selectedProf, setSelectedProf] = useState<Prof | null>(null);
-  const [userRole, setUserRole] = useState<UserRole>(() => {
-    const savedRole = localStorage.getItem("labuta-user-role");
-    return savedRole === "professional" ? "professional" : "client";
-  });
+  const [userRole, setUserRole] = useState<UserRole>(user?.role === "professional" ? "professional" : "client");
   const [dropOpen, setDropOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editError, setEditError] = useState("");
-  const [editForm, setEditForm] = useState(() => ({ name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "", city: user?.city ?? "", password: user?.password ?? "", role: user?.role ?? (localStorage.getItem("labuta-user-role") === "professional" ? "professional" : "client") as UserRole }));
-  const canRegisterAsProfessional = userRole === "professional";
+  const [editForm, setEditForm] = useState(() => ({ name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "", city: user?.city ?? "", cpf: user?.cpf ?? "", role: userRole, available: true }));
+  const [requestCount, setRequestCount] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [professionalCount, setProfessionalCount] = useState(0);
+  const [professionalsKey, setProfessionalsKey] = useState(0);
+  const [dashboardError, setDashboardError] = useState("");
 
-  const closeModal = () => { setDashModal(null); setSelectedProf(null); };
+  const refreshDashboard = async () => {
+    try {
+      const [requests, messages, professionals] = await Promise.all([
+        apiRequest<Array<{ status: string }>>("/requests"),
+        apiRequest<Array<{ receiverId: string; readAt: string | null }>>("/messages"),
+        apiRequest<Array<{ available: boolean }>>("/professionals"),
+      ]);
+      setRequestCount(requests.filter((request) => request.status === "PENDING" || request.status === "ACCEPTED").length);
+      setUnreadCount(messages.filter((message) => message.receiverId === user?.id && !message.readAt).length);
+      setProfessionalCount(professionals.filter((professional) => professional.available).length);
+      setDashboardError("");
+    } catch (requestError) {
+      setDashboardError(requestError instanceof Error ? requestError.message : "Não foi possível atualizar o resumo da conta.");
+    }
+  };
+
+  useEffect(() => {
+    void refreshDashboard();
+  }, [user?.id]);
+
+  const closeModal = () => { setDashModal(null); setSelectedProf(null); void refreshDashboard(); };
   const openSaibaMais = (p: Prof) => { setSelectedProf(p); setDashModal("saiba-mais"); };
   const openContratar = () => setDashModal("contratar");
-  const updateEditField = (field: keyof typeof editForm, value: string) => setEditForm((current) => ({ ...current, [field]: value }));
+  const openAccountEditor = async () => {
+    setDropOpen(false);
+    setEditError("");
+    try {
+      const account = await apiRequest<{ name: string; email: string; phone: string; city: string; cpf: string | null; role: "CLIENT" | "PROFESSIONAL"; professionalProfile: { available: boolean; documentType: "CPF" | "CNPJ" | null; documentNumber: string | null } | null }>("/users/me");
+      const role = account.role === "PROFESSIONAL" ? "professional" : "client";
+      setUserRole(role);
+      setEditForm({ name: account.name, email: account.email, phone: account.phone, city: account.city, cpf: account.cpf ?? (account.professionalProfile?.documentType === "CPF" ? account.professionalProfile.documentNumber ?? "" : ""), role, available: account.professionalProfile?.available ?? false });
+    } catch (requestError) {
+      setEditError(requestError instanceof Error ? requestError.message : "Não foi possível carregar os dados da conta.");
+    }
+    setEditOpen(true);
+  };
+  const updateEditField = (field: "name" | "email" | "phone" | "city" | "cpf", value: string) => setEditForm((current) => ({ ...current, [field]: value }));
   const updateEditPhone = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 11);
     const masked = digits.length <= 2 ? `(${digits}` : `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}${digits.length > 7 ? `-${digits.slice(7)}` : ""}`;
     updateEditField("phone", masked);
   };
-  const saveAccount = (event: React.FormEvent<HTMLFormElement>) => {
+  const updateEditCpf = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    const masked = digits.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1-$2");
+    updateEditField("cpf", masked);
+  };
+  const saveAccount = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (Object.values(editForm).some((value) => !String(value).trim())) { setEditError("Preencha todos os campos."); return; }
+    if ([editForm.name, editForm.email, editForm.phone, editForm.city].some((value) => !value.trim())) { setEditError("Preencha todos os campos."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email)) { setEditError("Digite um e-mail válido."); return; }
     if (editForm.phone.replace(/\D/g, "").length !== 11) { setEditError("Digite um telefone celular com 11 números."); return; }
-    const updatedUser: AppUser = { ...editForm };
-    localStorage.setItem("labuta-user", JSON.stringify(updatedUser));
-    localStorage.setItem("labuta-user-role", editForm.role);
-    onUserUpdate(updatedUser);
-    setUserRole(editForm.role);
-    setEditError("");
-    setEditOpen(false);
+    if (editForm.cpf && editForm.cpf.replace(/\D/g, "").length !== 11) { setEditError("Digite um CPF válido com 11 números."); return; }
+    try {
+      const updatedUser = await apiRequest<{ name: string; email: string; phone: string; city: string; cpf: string | null; role: "CLIENT" | "PROFESSIONAL"; professionalProfile: { available: boolean; documentType: "CPF" | "CNPJ" | null; documentNumber: string | null } | null }>("/users/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editForm.name,
+          email: editForm.email,
+          phone: editForm.phone,
+          city: editForm.city,
+          ...(editForm.cpf && { cpf: editForm.cpf.replace(/\D/g, "") }),
+          role: editForm.role === "professional" ? "PROFESSIONAL" : "CLIENT",
+          ...(editForm.role === "professional" && { available: editForm.available }),
+        }),
+      });
+      setUserRole(editForm.role);
+      onUserUpdate({ ...user!, ...updatedUser, role: editForm.role, cpf: updatedUser.cpf ?? "" });
+      setEditError("");
+      setEditOpen(false);
+      await refreshDashboard();
+    } catch (requestError) {
+      setEditError(requestError instanceof Error ? requestError.message : "Não foi possível salvar as alterações.");
+    }
   };
 
   const featureCards = [
     { key: "cadastro-prof" as DashModal, label: "Cadastro Profissional", desc: "Cadastre-se como prestador de serviço.", icon: <Briefcase className="w-5 h-5" />, badge: 0 },
-    { key: "mensagens" as DashModal, label: "Caixa de Mensagens", desc: "Veja suas mensagens e solicitações.", icon: <MessageSquare className="w-5 h-5" />, badge: 2 },
+    { key: "mensagens" as DashModal, label: "Caixa de Mensagens", desc: "Veja suas mensagens e solicitações.", icon: <MessageSquare className="w-5 h-5" />, badge: unreadCount },
     { key: "avaliacao" as DashModal, label: "Avaliar Profissional", desc: "Avalie o serviço que você contratou.", icon: <Star className="w-5 h-5" />, badge: 0 },
   ];
 
@@ -87,7 +142,7 @@ export function DashboardUsuario({ navigate, user, onLogout, onUserUpdate }: { n
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setDropOpen(false)} />
                 <div className="absolute right-0 top-full mt-2 w-52 bg-white rounded-xl shadow-xl border border-gray-100 py-1 z-40">
-                  <button onClick={() => { setEditForm({ name: user?.name ?? "", email: user?.email ?? "", phone: user?.phone ?? "", city: user?.city ?? "", password: user?.password ?? "", role: userRole }); setEditError(""); setEditOpen(true); setDropOpen(false); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                  <button onClick={() => void openAccountEditor()} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2">
                     <Settings className="w-4 h-4 text-gray-400" />
                     Editar sua conta
                   </button>
@@ -115,16 +170,17 @@ export function DashboardUsuario({ navigate, user, onLogout, onUserUpdate }: { n
           </div>
         </section>
 
+        {dashboardError && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{dashboardError}</p>}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-label="Resumo da conta">
           {[
-            { label: "Profissionais disponíveis", value: "4", icon: <User className="h-5 w-5" /> },
-            { label: "Solicitações abertas", value: "1", icon: <ClipboardList className="h-5 w-5" /> },
-            { label: "Mensagens não lidas", value: "2", icon: <MessageSquare className="h-5 w-5" /> },
+            { label: "Profissionais disponíveis", value: String(professionalCount), icon: <User className="h-5 w-5" /> },
+            { label: "Solicitações abertas", value: String(requestCount), icon: <ClipboardList className="h-5 w-5" />, action: () => setDashModal("solicitacoes") },
+            { label: "Mensagens não lidas", value: String(unreadCount), icon: <MessageSquare className="h-5 w-5" />, action: () => setDashModal("mensagens") },
           ].map((item) => (
-            <div key={item.label} className="flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <button key={item.label} type="button" onClick={item.action} disabled={!item.action} className={`flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 text-left shadow-sm ${item.action ? "cursor-pointer transition hover:border-blue-200 hover:shadow-md" : "cursor-default"}`}>
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#1D4ED8]">{item.icon}</div>
               <div><p className="text-2xl font-bold text-gray-900">{item.value}</p><p className="text-xs text-gray-500">{item.label}</p></div>
-            </div>
+            </button>
           ))}
         </section>
 
@@ -139,31 +195,44 @@ export function DashboardUsuario({ navigate, user, onLogout, onUserUpdate }: { n
 
         <section className="mt-10" >
           <div className="mb-5 flex items-center justify-between gap-4"><div><h2 className="text-xl font-bold text-gray-900">Encontre um profissional</h2><p className="mt-1 text-sm text-gray-500">Compare avaliações, experiência e disponibilidade.</p></div><Search className="hidden h-5 w-5 text-gray-300 sm:block" /></div>
-          <ProfessionalsSection onSaibaMais={openSaibaMais} />
+          <ProfessionalsSection key={professionalsKey} onSaibaMais={openSaibaMais} />
         </section>
       </main>
 
       {dashModal && (
-        <ModalOverlay onClose={closeModal} wide={dashModal === "mensagens"}>
-          {dashModal === "saiba-mais" && selectedProf && <SaibaMaisModal prof={selectedProf} onClose={closeModal} onContratar={openContratar} />}
+        <ModalOverlay wide={dashModal === "mensagens"}>
+          {dashModal === "saiba-mais" && selectedProf && <SaibaMaisModal prof={selectedProf} onClose={closeModal} onContratar={openContratar} onEnviarMensagem={() => setDashModal("mensagens")} />}
           {dashModal === "contratar" && selectedProf && <ContratarModal prof={selectedProf} onClose={closeModal} />}
-          {dashModal === "cadastro-prof" && <CadastroProfModal onClose={closeModal} />}
-          {dashModal === "mensagens" && <MensagensModal onClose={closeModal} />}
-          {dashModal === "avaliacao" && <AvaliacaoModal onClose={closeModal} />}
+          {dashModal === "cadastro-prof" && <CadastroProfModal onClose={closeModal} user={user} onCreated={() => { setUserRole("professional"); onUserUpdate({ ...user!, role: "professional" }); setProfessionalsKey((key) => key + 1); }} />}
+          {dashModal === "mensagens" && user?.id && <MensagensModal onClose={closeModal} userId={user.id} role={userRole === "professional" ? "PROFESSIONAL" : "CLIENT"} initialRecipient={selectedProf} />}
+          {dashModal === "avaliacao" && <AvaliacaoModal onClose={closeModal} role={userRole} />}
+          {dashModal === "solicitacoes" && <SolicitacoesModal onClose={closeModal} role={userRole} onUpdated={() => void refreshDashboard()} />}
         </ModalOverlay>
       )}
 
       {editOpen && (
-        <ModalOverlay onClose={() => setEditOpen(false)}>
+        <ModalOverlay>
           <ModalHeader title="Editar sua conta" onClose={() => setEditOpen(false)} />
           <form className="flex flex-col gap-4 px-7 py-6" onSubmit={saveAccount}>
             {editError && <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-center text-xs text-red-600">{editError}</p>}
             <Field label="Nome completo"><input className={inputClass} value={editForm.name} onChange={(event) => updateEditField("name", event.target.value)} /></Field>
             <Field label="E-mail"><input type="email" className={inputClass} value={editForm.email} onChange={(event) => updateEditField("email", event.target.value)} /></Field>
             <Field label="Telefone"><input className={inputClass} value={editForm.phone} onChange={(event) => updateEditPhone(event.target.value)} placeholder="(00) 00000-0000" /></Field>
+            <Field label="CPF"><input className={inputClass} value={editForm.cpf} onChange={(event) => updateEditCpf(event.target.value)} placeholder="000.000.000-00" inputMode="numeric" /></Field>
             <Field label="Cidade"><input className={inputClass} value={editForm.city} onChange={(event) => updateEditField("city", event.target.value)} /></Field>
-            <Field label="Senha"><input type="password" className={inputClass} value={editForm.password} onChange={(event) => updateEditField("password", event.target.value)} /></Field>
-            <Field label="Quero atuar como"><select className={`${inputClass} bg-white`} value={editForm.role} onChange={(event) => updateEditField("role", event.target.value)}><option value="client">Contratante</option><option value="professional">Prestador de serviço</option></select></Field>
+            <Field label="Tipo de usuário">
+              <select className={inputClass} value={editForm.role} onChange={(event) => setEditForm((current) => ({ ...current, role: event.target.value as UserRole }))}>
+                <option value="client">Usuário cliente</option>
+                <option value="professional">Usuário profissional</option>
+              </select>
+            </Field>
+            <Field label="Disponibilidade na lista de buscas">
+              <select className={inputClass} value={editForm.available ? "available" : "unavailable"} onChange={(event) => setEditForm((current) => ({ ...current, available: event.target.value === "available" }))} disabled={editForm.role !== "professional"}>
+                <option value="available">Estar disponível</option>
+                <option value="unavailable">Não estar disponível</option>
+              </select>
+              {editForm.role !== "professional" && <span className="text-xs text-gray-500">A disponibilidade só se aplica a contas profissionais.</span>}
+            </Field>
             <button type="submit" className={btnBlueW}><Settings className="h-4 w-4" />Salvar alterações</button>
           </form>
         </ModalOverlay>

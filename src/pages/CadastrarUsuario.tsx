@@ -4,6 +4,7 @@ import type { Page } from "../types/types";
 import { btnBlueW, Field, inputClass } from "../components/shared/others";
 import { PublicNav } from "../components/shared/header";
 import { SiteFooter } from "../components/shared/footer";
+import { register } from "../api";
 
 // Página de Cadastro do Usuário
 export function CadastroPage({ navigate }: { navigate: (p: Page) => void }) {
@@ -26,7 +27,7 @@ export function CadastroPage({ navigate }: { navigate: (p: Page) => void }) {
     updateField("phone", masked);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedEmail = form.email.trim().toLowerCase();
 
@@ -59,22 +60,16 @@ export function CadastroPage({ navigate }: { navigate: (p: Page) => void }) {
       return;
     }
 
-    const user = {
-      name: form.name,
-      email: normalizedEmail,
-      phone: form.phone,
-      city: form.city,
-      password: form.password,
-      role: "client" as const,
-    };
-
-    localStorage.setItem("labuta-user", JSON.stringify(user));
-    localStorage.setItem("labuta-user-role", "client");
-    setError("");
-    setAcceptedTerms(false);
-    setForm({ name: "", email: "", phone: "", city: "", password: "", confirmPassword: "" });
-    setSuccess("Cadastro realizado com sucesso");
-    window.setTimeout(() => navigate("login"), 1500);
+    try {
+      await register({ name: form.name, email: normalizedEmail, phone: form.phone, city: form.city, password: form.password });
+      setError("");
+      setAcceptedTerms(false);
+      setForm({ name: "", email: "", phone: "", city: "", password: "", confirmPassword: "" });
+      setSuccess("Cadastro realizado com sucesso");
+      window.setTimeout(() => navigate("cadastro"), 1500);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Não foi possível concluir o cadastro.");
+    }
   };
 
   return (
@@ -99,7 +94,8 @@ export function CadastroPage({ navigate }: { navigate: (p: Page) => void }) {
 
             {success && (
               <p role="status" className="text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg p-3 text-center">
-                {success}. Redirecionando para o login...
+                {/* {success}. Redirecionando para o login... */}
+                {success}
               </p>
             )}
 
@@ -203,7 +199,7 @@ export function CadastroPage({ navigate }: { navigate: (p: Page) => void }) {
             </button>
 
             <p className="text-center text-sm text-gray-500">
-              Já possui uma conta? <button type="button" onClick={() => navigate("login")} className="text-[#1D4ED8] font-semibold hover:underline cursor-pointer">Entrar</button>
+              Já possui uma conta? <button type="button" onClick={() => navigate("login")} className="text-[#1D4ED8] font-semibold text-sm hover:underline cursor-pointer">Entrar</button>
             </p>
           </form>
         </div>
