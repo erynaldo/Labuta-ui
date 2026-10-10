@@ -43,6 +43,12 @@
   **Acesse o link do localhost no navegador e veja se o sistema funcionou.**
   - http://localhost:5173/
 
+  ### Integração com a API
+
+  Durante o desenvolvimento local, as chamadas para `/api` são encaminhadas pelo Vite para `https://labuta-api.onrender.com`. Isso evita bloqueios de CORS no navegador e mantém o prefixo exigido pelas rotas do backend.
+
+  Para usar outra API em produção, configure `VITE_API_URL` com a URL base do backend (sem `/` no final e, de preferência, sem `/api`; o frontend acrescenta esse prefixo automaticamente). Após alterar variáveis de ambiente, reinicie o servidor Vite.
+
   **---------------------------------------------------------------------------**
 
   ## Divisão do grupo: Realizar as tarefas dos artefatos:
@@ -74,4 +80,3 @@
   - 12/09 -> Atualizar as tarefas, sprints no Trello.
   - 12/09 -> Envio da Atividade do SIGAA (arquivo pdf com os links Trello e Repositório).
   
-  ## Novas alterações:

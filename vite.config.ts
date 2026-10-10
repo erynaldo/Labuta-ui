@@ -27,6 +27,14 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://labuta-api.onrender.com',
+        changeOrigin: true,
+      },
+    },
+  },
 
   assetsInclude: ['**/*.svg', '**/*.csv'],
 })

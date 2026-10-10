@@ -74,11 +74,12 @@ export function HomePage({ navigate }: { navigate: (p: Page) => void }) {
             <SiteFooter navigate={navigate} />
 
             {selectedProf && (
-                <ModalOverlay onClose={() => setSelectedProf(null)}>
+                <ModalOverlay>
                     <SaibaMaisModal
                         prof={selectedProf}
                         onClose={() => setSelectedProf(null)}
-                        onContratar={null}
+                        onContratar={() => { setSelectedProf(null); navigate("login"); }}
+                        onEnviarMensagem={() => { setSelectedProf(null); navigate("login"); }}
                     />
                 </ModalOverlay>
             )}

@@ -3,6 +3,7 @@ import type { AppUser, Page } from "../types/types";
 import { btnBlueW, Field, inputClass, ModalHeader, ModalOverlay } from "../components/shared/others";
 import { PublicNav } from "../components/shared/header";
 import { SiteFooter } from "../components/shared/footer";
+import { login, setAuthToken } from "../api";
 
 // Página de Login do Usuário
 export function LoginPage({ navigate, onLogin }: { navigate: (p: Page) => void; onLogin: (u: AppUser) => void }) {
@@ -12,24 +13,25 @@ export function LoginPage({ navigate, onLogin }: { navigate: (p: Page) => void; 
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) { 
-      setError("Preencha todos os campos."); 
-      return; 
+    if (!email.trim() || !password) {
+      setError("Preencha todos os campos.");
+      return;
     }
-
-    const namePart = email.split("@")[0].replace(/[._-]/g, " ");
-    const name = namePart.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-
-    const savedUser = JSON.parse(localStorage.getItem("labuta-user") ?? "null") as AppUser | null;
-    const validSavedUser = savedUser && savedUser.email === email && savedUser.password === password;
-
-    if (validSavedUser || (email === "usuario@email.com" && password === "123789")) {
-      onLogin(savedUser ?? { name, email, role: "client" });
-    } else {
-      setError("Credenciais inválidas. Tente novamente.");
+    setLoading(true);
+    setError("");
+    try {
+      const session = await login(email.trim(), password);
+      if (session.user.role === "ADMIN") throw new Error("Use o acesso administrativo para entrar com esta conta.");
+      setAuthToken(session.token);
+      onLogin({ id: session.user.id, name: session.user.name, email: session.user.email, phone: session.user.phone, city: session.user.city, role: session.user.role === "PROFESSIONAL" ? "professional" : "client" });
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Não foi possível entrar.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -77,9 +79,6 @@ export function LoginPage({ navigate, onLogin }: { navigate: (p: Page) => void; 
             </Field>
 
             
-            <label className="text-xs text-gray-600 font-light">Para teste use Email: usuario@email.com e Senha: 123789</label>
-            
-
             <div className="text-right">
               <button
                 type="button"
@@ -90,8 +89,8 @@ export function LoginPage({ navigate, onLogin }: { navigate: (p: Page) => void; 
               </button>
             </div>
 
-            <button type="submit" className={btnBlueW}>
-              Entrar
+            <button type="submit" className={btnBlueW} disabled={loading}>
+              {loading ? "Entrando..." : "Entrar"}
             </button>
           </form>
         </div>
@@ -100,7 +99,7 @@ export function LoginPage({ navigate, onLogin }: { navigate: (p: Page) => void; 
       <SiteFooter navigate={navigate} />
 
       {recoveryOpen && (
-        <ModalOverlay onClose={() => setRecoveryOpen(false)}>
+        <ModalOverlay>
           <ModalHeader title="Recuperar senha" onClose={() => setRecoveryOpen(false)} />
           <form 
             className="px-7 py-6 flex flex-col gap-4" 
