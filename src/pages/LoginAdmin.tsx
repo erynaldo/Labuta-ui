@@ -51,6 +51,7 @@ export function AdminLoginPage({ navigate, onAdminLogin }: { navigate: (p: Page)
                             className="w-full border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-600/40 focus:border-blue-500 transition-all placeholder:text-gray-600"
                             placeholder="admin@labuta.com"
                         />
+                        Usuário para teste: <span className="text-gray-400">admin@labuta.com</span>
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <label className="text-sm font-medium text-gray-300">Senha</label>
@@ -61,6 +62,7 @@ export function AdminLoginPage({ navigate, onAdminLogin }: { navigate: (p: Page)
                             className="w-full border border-gray-700 rounded-lg px-3.5 py-2.5 text-sm text-white bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-600/40 focus:border-blue-500 transition-all placeholder:text-gray-600"
                             placeholder="••••••••"
                         />
+                        Senha para teste: <span className="text-gray-400">QWEmnb753@%&</span>
                     </div>
                     <button type="submit" disabled={loading} className="w-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-semibold text-sm py-3 rounded-xl transition-colors mt-1 cursor-pointer disabled:opacity-50">
                         {loading ? "Acessando..." : "Acessar"}
