@@ -6,7 +6,7 @@
 
   **Artefatos**
   - Definição das tecnologias front-end;
-  - Criação do repositório remoto no GitLab/Github;
+  - Criação do repositório remoto no GitLab/GitHub;
   - Criação e versionamento do projeto UI, além da integração com o repositório remoto;
   - Implementação das tarefas de acordo com a organização da primeira sprint no Trello (No mínimo 4 tarefas);
 
